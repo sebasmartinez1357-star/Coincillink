@@ -1,0 +1,289 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sebasmartinez1357@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidLicense(data) {
+      return data.keys().hasAll([
+        'email', 'clientName', 'planType', 'status',
+        'startsAt', 'expiresAt', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'email', 'clientName', 'planType', 'status',
+        'startsAt', 'expiresAt', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.email is string &&
+      data.email.size() >= 5 &&
+      data.email.size() <= 254 &&
+      data.email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$') &&
+      data.clientName is string &&
+      data.clientName.size() >= 1 &&
+      data.clientName.size() <= 120 &&
+      data.planType in ['mensual', 'trimestral', 'semestral', 'anual', 'personalizado'] &&
+      data.status in ['active', 'suspended'] &&
+      data.startsAt is timestamp &&
+      data.expiresAt is timestamp &&
+      (!data.keys().hasAny(['notes']) || (data.notes is string && data.notes.size() <= 500)) &&
+      data.createdBy is string &&
+      isValidId(data.createdBy) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidReconciliation(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'ownerEmail', 'title', 'minTolerance', 'maxTolerance',
+        'conciliadosCount', 'diferenciaValorCount', 'noBancoCount',
+        'noAuxiliarCount', 'gastosCount', 'totalBancoDebito',
+        'totalBancoCredito', 'totalAuxDebito', 'totalAuxCredito', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'ownerEmail', 'title', 'bankName', 'minTolerance', 'maxTolerance',
+        'conciliadosCount', 'diferenciaValorCount', 'noBancoCount',
+        'noAuxiliarCount', 'gastosCount', 'totalBancoDebito',
+        'totalBancoCredito', 'totalAuxDebito', 'totalAuxCredito', 'createdAt'
+      ]) &&
+      data.ownerUid is string &&
+      isValidId(data.ownerUid) &&
+      data.ownerEmail is string &&
+      data.ownerEmail.size() >= 5 &&
+      data.ownerEmail.size() <= 254 &&
+      data.title is string &&
+      data.title.size() >= 1 &&
+      data.title.size() <= 120 &&
+      (!data.keys().hasAny(['bankName']) || (data.bankName is string && data.bankName.size() <= 80)) &&
+      data.minTolerance is number &&
+      data.minTolerance >= 0 &&
+      data.minTolerance <= 0.5 &&
+      data.maxTolerance is number &&
+      data.maxTolerance >= data.minTolerance &&
+      data.maxTolerance <= 0.5 &&
+      data.conciliadosCount is number && data.conciliadosCount >= 0 &&
+      data.diferenciaValorCount is number && data.diferenciaValorCount >= 0 &&
+      data.noBancoCount is number && data.noBancoCount >= 0 &&
+      data.noAuxiliarCount is number && data.noAuxiliarCount >= 0 &&
+      data.gastosCount is number && data.gastosCount >= 0 &&
+      data.totalBancoDebito is number &&
+      data.totalBancoCredito is number &&
+      data.totalAuxDebito is number &&
+      data.totalAuxCredito is number &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidUserSettings(data) {
+      return data.keys().hasAll(['ownerUid', 'expenseKeywords', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerUid', 'expenseKeywords', 'updatedAt']) &&
+      data.ownerUid is string &&
+      isValidId(data.ownerUid) &&
+      data.expenseKeywords is list &&
+      data.expenseKeywords.size() <= 100 &&
+      (data.expenseKeywords.size() == 0 || (data.expenseKeywords[0] is string && data.expenseKeywords[0].size() <= 80)) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidImportTemplate(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'name', 'targetSheet', 'dateCol', 'conceptCol',
+        'amountMode', 'skipRows', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'name', 'targetSheet', 'dateCol', 'conceptCol',
+        'docCol', 'thirdPartyCol', 'amountMode', 'debitCol', 'creditCol',
+        'signedCol', 'skipRows', 'createdAt'
+      ]) &&
+      data.ownerUid is string &&
+      isValidId(data.ownerUid) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.targetSheet in ['extracto', 'auxiliar'] &&
+      data.dateCol is number && data.dateCol >= 0 && data.dateCol <= 50 &&
+      data.conceptCol is number && data.conceptCol >= 0 && data.conceptCol <= 50 &&
+      (!data.keys().hasAny(['docCol']) || (data.docCol is number && data.docCol >= -1 && data.docCol <= 50)) &&
+      (!data.keys().hasAny(['thirdPartyCol']) || (data.thirdPartyCol is number && data.thirdPartyCol >= -1 && data.thirdPartyCol <= 50)) &&
+      data.amountMode in ['split', 'signed'] &&
+      (!data.keys().hasAny(['debitCol']) || (data.debitCol is number && data.debitCol >= -1 && data.debitCol <= 50)) &&
+      (!data.keys().hasAny(['creditCol']) || (data.creditCol is number && data.creditCol >= -1 && data.creditCol <= 50)) &&
+      (!data.keys().hasAny(['signedCol']) || (data.signedCol is number && data.signedCol >= -1 && data.signedCol <= 50)) &&
+      data.skipRows is number && data.skipRows >= 0 && data.skipRows <= 30 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidUserSession(data) {
+      return data.keys().hasAll(['ownerUid', 'sessionId', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerUid', 'sessionId', 'deviceLabel', 'updatedAt']) &&
+      data.ownerUid is string &&
+      isValidId(data.ownerUid) &&
+      data.sessionId is string &&
+      data.sessionId.size() >= 16 &&
+      data.sessionId.size() <= 128 &&
+      data.sessionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      (!data.keys().hasAny(['deviceLabel']) || (data.deviceLabel is string && data.deviceLabel.size() <= 120)) &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collections ---
+    match /licenses/{licenseId} {
+      allow get: if isValidId(licenseId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().email == request.auth.token.email.lower())
+      );
+
+      allow list: if isAdmin() || (
+        isVerifiedUser() && resource.data.email == request.auth.token.email.lower()
+      );
+
+      allow create: if isValidId(licenseId) &&
+        isValidLicense(incoming()) &&
+        isAdmin() &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(licenseId) &&
+        isValidLicense(incoming()) &&
+        isAdmin() &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'clientName', 'planType', 'status',
+          'startsAt', 'expiresAt', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(licenseId) && isAdmin();
+    }
+
+    match /reconciliations/{reconciliationId} {
+      allow get: if isValidId(reconciliationId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+      );
+
+      allow list: if isAdmin() || (
+        isVerifiedUser() && resource.data.ownerUid == request.auth.uid
+      );
+
+      allow create: if isValidId(reconciliationId) &&
+        isVerifiedUser() &&
+        isValidReconciliation(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().ownerEmail == request.auth.token.email.lower() &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(reconciliationId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
+      );
+    }
+
+    match /userSettings/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId &&
+        isValidUserSettings(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId &&
+        isValidUserSettings(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['expenseKeywords', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId;
+
+      match /templates/{templateId} {
+        allow get: if isValidId(userId) && isValidId(templateId) &&
+          isVerifiedUser() && request.auth.uid == userId;
+
+        allow list: if isValidId(userId) && isVerifiedUser() &&
+          request.auth.uid == userId &&
+          resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(templateId) &&
+          isVerifiedUser() && request.auth.uid == userId &&
+          isValidImportTemplate(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/userSettings/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(templateId) &&
+          isVerifiedUser() && request.auth.uid == userId &&
+          existing().ownerUid == request.auth.uid;
+      }
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (
+        isAdmin() ||
+        (isVerifiedUser() && request.auth.uid == adminUid)
+      );
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /userSessions/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId &&
+        isValidUserSession(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId &&
+        isValidUserSession(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['sessionId', 'deviceLabel', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId;
+    }
+  }
+}

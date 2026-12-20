@@ -1,0 +1,6 @@
+{
+  "name": "ConciliaMAS — Conciliación Bancaria",
+  "description": "Plataforma rápida y efectiva de conciliación bancaria por fecha y valor con tolerancia configurable de $0,10 a $0,50 pesos y gestión de licencias por correo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

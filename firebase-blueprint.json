@@ -1,0 +1,318 @@
+{
+  "entities": {
+    "License": {
+      "title": "Client License",
+      "description": "Represents an access license granted by the administrator to a client email address for a specific period (monthly, annual, or custom expiration).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$",
+          "description": "Lowercase normalized email address of the licensed client."
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name or company name of the client."
+        },
+        "planType": {
+          "type": "string",
+          "enum": ["mensual", "trimestral", "semestral", "anual", "personalizado"],
+          "description": "Commercial license period sold to the client."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Administrative toggle allowing immediate suspension or activation."
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp when the license begins."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp when the license expires."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional administrative notes or invoice reference."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator who created the license."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "email",
+        "clientName",
+        "planType",
+        "status",
+        "startsAt",
+        "expiresAt",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReconciliationSummary": {
+      "title": "Reconciliation Summary",
+      "description": "Saved bank reconciliation summary belonging to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who owns this reconciliation."
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "description": "Email of the user who ran the reconciliation."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the reconciliation batch."
+        },
+        "bankName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional bank name."
+        },
+        "minTolerance": {
+          "type": "number",
+          "description": "Minimum peso difference threshold configured."
+        },
+        "maxTolerance": {
+          "type": "number",
+          "description": "Maximum peso difference threshold configured."
+        },
+        "conciliadosCount": {
+          "type": "number",
+          "description": "Count of matched transactions."
+        },
+        "diferenciaValorCount": {
+          "type": "number",
+          "description": "Count of matched transactions within the tolerance range."
+        },
+        "noBancoCount": {
+          "type": "number",
+          "description": "Count of unmatched bank statement records."
+        },
+        "noAuxiliarCount": {
+          "type": "number",
+          "description": "Count of unmatched accounting ledger records."
+        },
+        "gastosCount": {
+          "type": "number",
+          "description": "Count of excluded bank expense items."
+        },
+        "totalBancoDebito": {
+          "type": "number",
+          "description": "Sum of bank statement debits."
+        },
+        "totalBancoCredito": {
+          "type": "number",
+          "description": "Sum of bank statement credits."
+        },
+        "totalAuxDebito": {
+          "type": "number",
+          "description": "Sum of accounting ledger debits."
+        },
+        "totalAuxCredito": {
+          "type": "number",
+          "description": "Sum of accounting ledger credits."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerEmail",
+        "title",
+        "minTolerance",
+        "maxTolerance",
+        "conciliadosCount",
+        "diferenciaValorCount",
+        "noBancoCount",
+        "noAuxiliarCount",
+        "gastosCount",
+        "totalBancoDebito",
+        "totalBancoCredito",
+        "totalAuxDebito",
+        "totalAuxCredito",
+        "createdAt"
+      ]
+    },
+    "UserSettings": {
+      "title": "User Settings",
+      "description": "Per-user saved bank expense dictionary keywords.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "expenseKeywords": {
+          "type": "array",
+          "description": "Bounded list of bank expense keywords (max 100)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "expenseKeywords", "updatedAt"]
+    },
+    "ImportTemplate": {
+      "title": "Bank Column Import Template",
+      "description": "Saved column mapping template for importing bank statements or accounting ledgers.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetSheet": {
+          "type": "string",
+          "enum": ["extracto", "auxiliar"]
+        },
+        "dateCol": { "type": "number" },
+        "conceptCol": { "type": "number" },
+        "docCol": { "type": "number" },
+        "thirdPartyCol": { "type": "number" },
+        "amountMode": {
+          "type": "string",
+          "enum": ["split", "signed"]
+        },
+        "debitCol": { "type": "number" },
+        "creditCol": { "type": "number" },
+        "signedCol": { "type": "number" },
+        "skipRows": { "type": "number" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "targetSheet",
+        "dateCol",
+        "conceptCol",
+        "amountMode",
+        "skipRows",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "Administrator Role Document",
+      "description": "Grants administrative privileges to a specific Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "UserSession": {
+      "title": "Active User Session",
+      "description": "Tracks the single active device session ID per user so signing in on a new device closes the previous session.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "sessionId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/licenses/{licenseId}": {
+      "schema": { "$ref": "#/entities/License" },
+      "description": "Client access licenses managed by the administrator and read exclusively by the matching verified email owner or administrator."
+    },
+    "/reconciliations/{reconciliationId}": {
+      "schema": { "$ref": "#/entities/ReconciliationSummary" },
+      "description": "Saved reconciliation summaries owned by individual authenticated users."
+    },
+    "/userSettings/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Per-user dictionary settings owned exclusively by userId."
+    },
+    "/userSettings/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/ImportTemplate" },
+      "description": "Per-user saved Excel/CSV column mapping templates."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Optional secondary admin documents keyed by UID."
+    },
+    "/userSessions/{userId}": {
+      "schema": { "$ref": "#/entities/UserSession" },
+      "description": "Active single-session tracker per verified user UID."
+    }
+  }
+}
